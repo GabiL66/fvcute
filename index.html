@@ -155,9 +155,10 @@ main{
   backdrop-filter:blur(28px) saturate(1.4);
   -webkit-backdrop-filter:blur(28px) saturate(1.4);
 }
-.nav-btn{border:0;background:transparent;border-radius:15px;padding:8px 4px;color:#8b8969;font-size:12px}
-.nav-btn.active{background:#e5edcf;color:#60784b;font-weight:700}
-.nav-btn i{display:block;font-style:normal;font-size:18px;margin-bottom:2px}
+.nav-btn{border:0;background:transparent;border-radius:15px;padding:5px 4px 8px;color:#718b70;font-size:12px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
+.nav-btn.active{background:rgba(226,243,218,.72);color:#426b4b;font-weight:800}
+.nav-btn img{display:block;width:42px;height:36px;object-fit:contain;filter:drop-shadow(0 2px 2px rgba(55,83,51,.10));transition:transform .18s}
+.nav-btn.active img{transform:translateY(-2px) scale(1.06)}
 .toast{position:fixed;left:50%;bottom:92px;transform:translateX(-50%);background:rgba(75,85,55,.9);color:white;padding:10px 16px;border-radius:99px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;z-index:20}
 .toast.show{opacity:1}
 @media(min-width:600px){
@@ -278,14 +279,15 @@ body.study::before{
         <button class="pill" id="allWordsBtn">全部</button>
       </div>
       <div class="glass list-card" id="setBox" style="padding:6px 14px;margin-bottom:12px"><div class="word-item"><div><strong>词表</strong></div><select id="listSel"></select></div><div class="word-item"><div><strong>每天新词</strong></div><select id="nSel"></select></div><div class="word-item"><div><button class="text-btn" id="expBtn">导出进度</button></div><div><button class="text-btn" id="impBtn">导入进度</button></div></div></div>
+      <div class="glass list-card" id="syncBox" style="padding:6px 14px;margin-bottom:12px"><div class="word-item"><div><strong>GitHub 令牌</strong></div><input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off"></div><div class="word-item"><div><strong>数据仓库</strong></div><input id="repoIn" placeholder="用户名/私有仓库名" autocomplete="off"></div><div class="word-item"><div><strong>Gist ID</strong></div><input id="gistIn" placeholder="留空则自动创建" autocomplete="off"></div><div class="word-item"><div><button class="text-btn" id="syncBtn">保存并同步</button></div><div><label><input type="checkbox" id="autoIn"> 自动同步</label></div></div><div class="word-item"><small id="syncMsg">未同步</small></div></div>
       <div class="glass list-card" id="wordList"></div>
     </section>
   </main>
 
   <nav class="nav" aria-label="主导航">
-    <button class="nav-btn active" data-view="study"><i>☘</i>背单词</button>
-    <button class="nav-btn" data-view="detail"><i>❀</i>单词详情</button>
-    <button class="nav-btn" data-view="library"><i>▤</i>我的词汇本</button>
+    <button class="nav-btn active" data-view="study"><img src="assets/nav-study.png" alt="">背单词</button>
+    <button class="nav-btn" data-view="detail"><img src="assets/nav-detail.png" alt="">单词详情</button>
+    <button class="nav-btn" data-view="library"><img src="assets/nav-library.png" alt="">我的词汇本</button>
   </nav>
 </div>
 <div class="toast" id="toast"></div>
@@ -299,8 +301,9 @@ const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c
 const set=Object.assign({n:15,list:"all"},JSON.parse(localStorage.tcf||"{}")),save=()=>localStorage.tcf=JSON.stringify(set);
 const today=()=>new Date().toISOString().slice(0,10),day=()=>{let d=JSON.parse(localStorage.tcfDay||"{}");if(d.d!==today())d={d:today(),n:0};return d};
 /* 进度库（IndexedDB） */
-const dbp=new Promise(r=>{const q=indexedDB.open("tcf",1);q.onupgradeneeded=()=>q.result.createObjectStore("c",{keyPath:"id"});q.onsuccess=()=>r(q.result)});
-const tx=async(m,f)=>{const d=await dbp;return new Promise(r=>{const t=d.transaction("c",m);const x=f(t.objectStore("c"));t.oncomplete=()=>r(x&&x.result)})};
+const dbp=new Promise(r=>{const q=indexedDB.open("tcf",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("c"))d.createObjectStore("c",{keyPath:"id"});if(!d.objectStoreNames.contains("f"))d.createObjectStore("f",{keyPath:"k"})};q.onsuccess=()=>r(q.result)});
+const tx=async(m,f,st="c")=>{const d=await dbp;return new Promise(r=>{const t=d.transaction(st,m);const x=f(t.objectStore(st));t.oncomplete=()=>r(x&&x.result)})};
+const getF=k=>tx("readonly",s=>s.get(k),"f").then(r=>r&&r.v),putF=(k,v)=>tx("readwrite",s=>s.put({k,v}),"f");
 const put=c=>tx("readwrite",s=>s.put(c)),allCards=()=>tx("readonly",s=>s.getAll());
 /* FSRS-5 复习算法 */
 const W=[.40255,1.18385,3.173,15.69105,7.1949,.5345,1.4604,.0046,1.54575,.1192,1.01925,1.9395,.11,.29605,2.2698,.2315,2.9898,.51655,.6621],F=19/81,DC=-.5,RET=.9;
@@ -312,8 +315,14 @@ function rate(c,g,now){if(!c.s){c.s=W[g-1];c.d=d0(g)}else{const r=R(Math.max(0,(
  c.s=Math.max(.1,c.s);c.r=(c.r||0)+1;c.last=now;c.st="rev";c.due=now+(g==1?6e5:ivl(c.s)*864e5)}
 /* 词库与学习队列 */
 let IDX,CH={},cards=new Map(),Q=[],cur=null,det=null,done=0,total=0,tab="definition";
-async function loadIdx(){try{IDX=await(await fetch("data/index.json")).json()}catch(e){CH.demo=DEMO;IDX={lists:[{key:"common",name:"示例词表"}],chunks:[{f:"demo",list:"common",level:"A1",lr:0,lv:0}]}}}
-const chunk=async f=>CH[f]||(CH[f]=await(await fetch("data/"+f)).json());
+const cfg=JSON.parse(localStorage.tcfCfg||"{}"),saveCfg=()=>localStorage.tcfCfg=JSON.stringify(cfg);
+const GH=(u,o={})=>fetch(u.startsWith("http")?u:"https://api.github.com"+u,{...o,headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json",...(o.headers||{})}});
+let VER="0";
+async function getJSON(path){if(cfg.token&&cfg.repo){const k="d:"+VER+":"+path,hit=path!=="index.json"&&await getF(k);if(hit)return hit;
+  const r=await GH(`/repos/${cfg.repo}/contents/data/${path}`,{headers:{Accept:"application/vnd.github.raw+json"}});if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();if(path!=="index.json")await putF(k,j);return j}
+ const r=await fetch("data/"+path);if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}
+async function loadIdx(){try{IDX=await getJSON("index.json");VER=IDX.ver||"0"}catch(e){CH.demo=DEMO;IDX={lists:[{key:"common",name:"示例词表"}],chunks:[{f:"demo",list:"common",level:"A1",lr:0,lv:0}]};if(cfg.token&&cfg.repo)setTimeout(()=>toast("读取私有数据失败："+e.message),800)}}
+const chunk=async f=>CH[f]||(CH[f]=await getJSON(f));
 const meaning=w=>(w.senses||[]).map(s=>s.zh).join("；");
 const tag=e=>e?(e.skill=="listening"?"听力 ":"阅读")+(e.src||"")+(e.img?" 图":""):"";
 const hl=(t,w)=>{const f=[w.lemma,...(w.forms||[])].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"));try{return esc(t).replace(new RegExp("(?<![\\p{L}])("+f.join("|")+")(?![\\p{L}])","giu"),"<b>$1</b>")}catch(e){return esc(t)}};
@@ -328,7 +337,7 @@ async function buildQueue(){const now=Date.now(),due=[...cards.values()].filter(
  total=Q.length;done=0;cur=Q.shift()||null;renderWord()}
 async function answer(g){if(!cur)return;const {w,c}=cur,now=Date.now(),was=c.st==="new";c.display=w.display;c.zh=meaning(w);
  if(g===0){c.st="mast";c.due=8e15;c.last=now}else rate(c,g,now);
- await put(c);cards.set(c.id,c);if(was){const d=day();d.n++;localStorage.tcfDay=JSON.stringify(d)}
+ await put(c);cards.set(c.id,c);schedSync();if(was){const d=day();d.n++;localStorage.tcfDay=JSON.stringify(d)}
  if(g===1)Q.splice(Math.min(3,Q.length),0,cur);else done++;
  toast(g===3?"记下啦，继续保持 ☘":g===2?"没关系，再见一次就好":g===1?"先放一放，之后再回来":"这个词不再出现啦");
  cur=Q.shift()||null;renderWord();renderLibrary()}
@@ -356,7 +365,7 @@ function showView(name){document.querySelectorAll(".view").forEach(v=>v.classLis
  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.body.classList.toggle("study",name==="study");
  if(name==="detail")renderDetail();if(name==="library")renderLibrary();$(name+"View").scrollTo({top:0,behavior:"smooth"})}
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
-$("favoriteBtn").addEventListener("click",async()=>{if(!cur)return;const c=cur.c;c.fav=!c.fav;c.display=cur.w.display;c.zh=meaning(cur.w);await put(c);cards.set(c.id,c);renderWord();renderLibrary();toast(c.fav?"已放进词汇本":"已取消收藏")});
+$("favoriteBtn").addEventListener("click",async()=>{if(!cur)return;const c=cur.c;c.fav=!c.fav;c.display=cur.w.display;c.zh=meaning(cur.w);await put(c);cards.set(c.id,c);schedSync();renderWord();renderLibrary();toast(c.fav?"已放进词汇本":"已取消收藏")});
 $("masterBtn").addEventListener("click",()=>answer(0));$("detailBtn").addEventListener("click",()=>showView("detail"));
 document.querySelectorAll(".action").forEach(b=>b.addEventListener("click",()=>answer({again:1,hard:2,good:3}[b.dataset.grade])));
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>{tab=b.dataset.tab;document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("active",x===b));renderDetail()}));
@@ -367,11 +376,32 @@ $("listSel").addEventListener("change",async e=>{set.list=e.target.value;save();
 $("nSel").addEventListener("change",async e=>{set.n=+e.target.value;save();await buildQueue()});
 $("expBtn").addEventListener("click",async()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({set,day:day(),cards:await allCards()})],{type:"application/json"}));a.download="tcf-progress.json";a.click()});
 $("impBtn").addEventListener("click",()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=async()=>{const j=JSON.parse(await i.files[0].text());for(const c of j.cards)await put(c);Object.assign(set,j.set);save();if(j.day)localStorage.tcfDay=JSON.stringify(j.day);location.reload()};i.click()});
+/* 同步（GitHub Gist） */
+const setMsg=t=>{const m=$("syncMsg");if(m)m.textContent=t};
+const packCards=()=>{const fs=IDX.chunks.map(c=>c.f),L=[...cards.values()].filter(c=>c.st!=="new"||c.fav);
+ return JSON.stringify({v:1,t:Date.now(),fs,c:L.map(c=>[c.lemma,fs.indexOf(c.f),c.st==="rev"?1:c.st==="mast"?2:0,+(c.s||0).toFixed(3),+(c.d||0).toFixed(2),Math.round((c.due||0)/6e4),c.r||0,c.l||0,Math.round((c.last||0)/6e4),c.fav?1:0])})};
+const unpack=j=>{const o=JSON.parse(j);return o.c.map(a=>({id:"w:"+a[0],lemma:a[0],f:o.fs[a[1]]||"",st:["new","rev","mast"][a[2]],s:a[3],d:a[4],due:a[5]*6e4,r:a[6],l:a[7],last:a[8]*6e4,fav:!!a[9]}))};
+async function hydrate(){for(const f of new Set([...cards.values()].filter(c=>!c.display&&c.f).map(c=>c.f))){try{for(const w of await chunk(f)){const c=cards.get("w:"+w.lemma);if(c&&!c.display){c.display=w.display;c.zh=meaning(w);await put(c)}}}catch(e){}}}
+async function sync(quiet){if(!cfg.token){if(!quiet)setMsg("请先填写令牌");return}
+ try{setMsg("同步中…");let id=cfg.gist,remote=null;
+  if(!id){const r=await GH("/gists?per_page=100");if(!r.ok)throw new Error("令牌无效或没有 Gists 权限（"+r.status+"）");const g=(await r.json()).find(x=>x.description==="tvocab-progress");if(g)id=g.id}
+  if(id){const r=await GH("/gists/"+id);if(!r.ok)throw new Error("读取 Gist 失败（"+r.status+"）");const g=await r.json(),f=g.files["progress.json"];if(f)remote=f.truncated?await(await fetch(f.raw_url)).text():f.content}
+  let n=0;if(remote)for(const rc of unpack(remote)){const l=cards.get(rc.id);if(!l||rc.last>(l.last||0)){if(l){rc.display=l.display;rc.zh=l.zh}await put(rc);cards.set(rc.id,rc);n++}}
+  await hydrate();const body={description:"tvocab-progress",files:{"progress.json":{content:packCards()}}};
+  const r=id?await GH("/gists/"+id,{method:"PATCH",body:JSON.stringify(body)}):await GH("/gists",{method:"POST",body:JSON.stringify({...body,public:false})});
+  if(!r.ok)throw new Error("写入失败（"+r.status+"）");const g=await r.json();cfg.gist=g.id;cfg.last=Date.now();saveCfg();$("gistIn").value=cfg.gist;
+  setMsg("已同步 · "+new Date().toLocaleTimeString().slice(0,5)+(n?" · 从云端更新了 "+n+" 个词":""));if(n){await buildQueue();renderLibrary()}
+ }catch(e){setMsg("同步失败："+e.message)}}
+let st;const schedSync=()=>{if(cfg.auto&&cfg.token){clearTimeout(st);st=setTimeout(()=>sync(true),20000)}};
+$("syncBtn").addEventListener("click",async()=>{const o=cfg.token+"|"+cfg.repo;cfg.token=$("tokIn").value.trim();cfg.repo=$("repoIn").value.trim();cfg.gist=$("gistIn").value.trim();cfg.auto=$("autoIn").checked;saveCfg();
+ if(o!==cfg.token+"|"+cfg.repo){setMsg("已保存，正在重新载入…");setTimeout(()=>location.reload(),500);return}await sync()});
+$("tokIn").value=cfg.token||"";$("repoIn").value=cfg.repo||"";$("gistIn").value=cfg.gist||"";$("autoIn").checked=cfg.auto!==false;setMsg(cfg.last?"上次同步 "+new Date(cfg.last).toLocaleString():"未同步");
 document.body.classList.add("study");
 (async()=>{await loadIdx();cards=new Map((await allCards()).map(c=>[c.id,c]));
  $("listSel").innerHTML='<option value="all">全部</option>'+IDX.lists.map(l=>`<option value="${l.key}"${l.key===set.list?" selected":""}>${esc(l.name)}</option>`).join("");
- $("nSel").innerHTML=[5,10,15,20,30,50].map(n=>`<option${n===set.n?" selected":""}>${n}</option>`).join("");
- await buildQueue();renderLibrary()})();
+ $("nSel").innerHTML=[...Array.from({length:39},(_,i)=>(i+1)*25),999].map(n=>`<option value="${n}"${n===set.n?" selected":""}>${n}</option>`).join("");
+ if(![...Array.from({length:39},(_,i)=>(i+1)*25),999].includes(Number(set.n))){set.n=Math.min(999,Math.max(25,Math.round(Number(set.n||25)/25)*25));save();$("nSel").value=String(set.n)}
+ await buildQueue();renderLibrary();if(cfg.auto!==false&&cfg.token)sync(true)})();
 </script>
 </body>
 </html>
