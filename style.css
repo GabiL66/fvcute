@@ -230,3 +230,45 @@ body::before{
   transform:none!important;
   transition:none!important;
 }
+
+/* 学习首页：先选择学习模块，再进入具体学习页面 */
+.topbar{gap:12px;padding:0 2px}
+.topbar .brand{margin-left:auto;font-size:16px;letter-spacing:.25px}
+.back-btn{border:1px solid rgba(255,255,255,.78);border-radius:99px;padding:8px 13px;background:rgba(255,253,244,.58);color:#66764e;font-size:12px;font-weight:650;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.back-btn:active{transform:translateY(1px)}
+.home-intro{margin:0 4px 18px}
+.home-intro .page-title{margin-bottom:5px}
+.home-intro .subtitle{margin-bottom:0}
+.module-grid{display:grid;grid-template-columns:1fr;gap:14px}
+.module-card{display:flex;width:100%;min-height:172px;flex-direction:column;align-items:flex-start;text-align:left;padding:22px 21px;border-radius:24px;color:#5f6848;cursor:pointer;transition:transform .18s ease,box-shadow .18s ease,background .18s ease}
+.module-card:active{transform:scale(.99)}
+.module-icon{display:flex;align-items:center;justify-content:center;width:42px;height:42px;margin-bottom:13px;border-radius:15px;background:rgba(220,232,199,.78);color:#718254;font-size:23px}
+.module-title{font-size:19px;font-weight:750;line-height:1.4;color:#5d6847}
+.module-desc{margin-top:5px;font-size:12px;line-height:1.6;color:#898568}
+.module-arrow{margin-top:auto;padding-top:16px;font-size:12px;font-weight:700;color:#71875b}
+.module-card-pending{cursor:default;opacity:.78;border-style:dashed}
+.module-pending{margin-top:auto;padding-top:16px;font-size:11px;color:#9a9274}
+@media(min-width:520px){.module-grid{grid-template-columns:1fr 1fr}.module-card{min-height:190px}}
+
+/* 云端同步：主界面只显示同步操作；敏感配置默认收起 */
+#syncBox .sync-main-controls{padding:13px 0 11px;align-items:stretch}
+#syncBox .sync-main-controls .primary-btn{flex:1 1 auto}
+#syncBox .sync-settings-toggle{flex:0 0 auto;min-width:112px;background:rgba(243,239,230,.78);border:1px solid rgba(255,255,255,.92);color:#68734f}
+#syncBox .sync-settings-panel{margin-top:4px;padding:12px 13px 13px;border:1px solid rgba(255,255,255,.78);border-radius:17px;background:rgba(255,253,244,.34)}
+#syncBox .sync-settings-panel[hidden]{display:none!important}
+#syncBox .sync-settings-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px}
+#syncBox .save-sync-btn{flex:0 1 auto;min-height:40px;padding:9px 13px;font-size:11px}
+#syncBox .sync-status{margin-top:2px}
+
+/* 保留触摸滚动，只隐藏影响观感的滚动条 */
+main{scrollbar-width:none;-ms-overflow-style:none}
+main::-webkit-scrollbar{display:none;width:0;height:0}
+.nav[hidden],[hidden]{display:none!important}
+@media(max-width:380px){
+ .topbar .brand{font-size:14px}
+ #syncBox .sync-main-controls{flex-direction:row;align-items:stretch}
+ #syncBox .sync-settings-toggle{min-width:98px;padding-inline:9px}
+ #syncBox .sync-settings-footer{align-items:stretch;flex-direction:column}
+ #syncBox .save-sync-btn{width:100%}
+}
+@media(hover:hover){.module-card:not(.module-card-pending):hover{transform:translateY(-2px);box-shadow:0 20px 42px rgba(48,66,38,.19),inset 0 1px 0 rgba(255,255,255,.72)}}

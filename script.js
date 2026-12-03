@@ -80,10 +80,23 @@ function renderDetail(){const w=det,p=$("detailPanel");
 function renderLibrary(){const q=$("searchInput").value.trim().toLowerCase();
  const pool=[...cards.values()].filter(c=>(c.fav||c.reps||c.st==="mast")&&c.display&&(c.display+(c.zh||"")+c.lemma).toLowerCase().includes(q)).sort((a,b)=>(b.last||0)-(a.last||0)).slice(0,300);
  $("wordList").innerHTML=pool.length?pool.map(c=>`<div class="word-item"><div><strong>${esc(c.display)}</strong><small>${esc(c.zh||"")}</small></div><button data-open="${esc(c.id)}" aria-label="查看">›</button></div>`).join(""):'<div class="empty">这里还很安静。收藏或学习几个单词，它们就会出现在这里 ☘</div>'}
-function showView(name){document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$(name+"View").classList.add("active");
- document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.body.classList.toggle("study",name==="study");
- if(name==="detail")renderDetail();if(name==="library")renderLibrary();window.scrollTo({top:0,behavior:"smooth"})}
+let detailReturnView="study";
+function showView(name){
+ const current=document.querySelector(".view.active")?.id.replace("View","")||"home";
+ if(name==="detail")detailReturnView=current;
+ document.querySelectorAll(".view").forEach(v=>v.classList.remove("active"));$(name+"View").classList.add("active");
+ const navVisible=name==="home"||name==="library";
+ document.querySelector(".nav").hidden=!navVisible;
+ document.querySelectorAll(".nav-btn").forEach(b=>b.classList.toggle("active",b.dataset.view===name));
+ document.body.classList.toggle("study",name==="study");
+ const back=$("backBtn");back.hidden=navVisible;
+ back.textContent=name==="detail"?(detailReturnView==="library"?"‹ 返回词汇本":"‹ 返回背单词"):"‹ 返回学习";
+ if(name==="detail")renderDetail();if(name==="library")renderLibrary();
+ const main=document.querySelector("main");if(main)main.scrollTop=0;
+}
 document.querySelectorAll(".nav-btn").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
+$("enterStudyBtn").addEventListener("click",()=>showView("study"));
+$("backBtn").addEventListener("click",()=>showView(document.querySelector(".view.active")?.id==="detailView"?detailReturnView:"home"));
 $("favoriteBtn").addEventListener("click",async()=>{if(!cur)return;const c=cur.c;c.fav=!c.fav;c.display=cur.w.display;c.zh=meaning(cur.w);await put(c);cards.set(c.id,c);renderWord();renderLibrary();toast(c.fav?"已放进词汇本":"已取消收藏")});
 $("masterBtn").addEventListener("click",()=>answer(0));$("detailBtn").addEventListener("click",()=>showView("detail"));
 document.querySelectorAll(".action").forEach(b=>b.addEventListener("click",()=>answer({again:1,hard:2,good:3}[b.dataset.grade])));
@@ -114,10 +127,20 @@ async function sync(quiet){if(!cfg.token){if(!quiet)setMsg("请先填写令牌")
   setMsg("已同步 · "+new Date().toLocaleTimeString().slice(0,5)+(n?" · 从云端更新了 "+n+" 个词":""));if(n){await buildQueue();renderLibrary()}
  }catch(e){setMsg("同步失败："+e.message)}}
 let st;const schedSync=()=>{if(cfg.auto&&cfg.token){clearTimeout(st);st=setTimeout(()=>sync(true),20000)}};
-$("syncBtn").addEventListener("click",async()=>{const o=cfg.token+"|"+cfg.repo;cfg.token=$("tokIn").value.trim();cfg.repo=$("repoIn").value.trim();cfg.gist=$("gistIn").value.trim();cfg.auto=$("autoIn").checked;saveCfg();
- if(o!==cfg.token+"|"+cfg.repo){setMsg("已保存，正在重新载入…");setTimeout(()=>location.reload(),500);return}await sync()});
+$("syncSettingsBtn").addEventListener("click",()=>{
+ const panel=$("syncSettingsPanel"),opening=panel.hidden;
+ panel.hidden=!opening;$("syncSettingsBtn").setAttribute("aria-expanded",String(opening));
+ $("syncSettingsBtn").textContent=opening?"收起设置　⌃":"同步设置　⌄";
+});
+async function saveSyncSettings(){
+ const old=cfg.token+"|"+cfg.repo;cfg.token=$("tokIn").value.trim();cfg.repo=$("repoIn").value.trim();cfg.gist=$("gistIn").value.trim();cfg.auto=$("autoIn").checked;saveCfg();
+ if(old!==cfg.token+"|"+cfg.repo){setMsg("设置已保存，正在重新载入…");setTimeout(()=>location.reload(),500);return}
+ await sync();
+}
+$("syncBtn").addEventListener("click",()=>sync(false));
+$("saveSyncSettingsBtn").addEventListener("click",saveSyncSettings);
 $("tokIn").value=cfg.token||"";$("repoIn").value=cfg.repo||"";$("gistIn").value=cfg.gist||"";$("autoIn").checked=cfg.auto!==false;setMsg(cfg.last?"上次同步 "+new Date(cfg.last).toLocaleString():"未同步");
-document.body.classList.add("study");
+document.body.classList.remove("study");
 (async()=>{await loadIdx();cards=new Map((await allCards()).map(c=>[c.id,c]));
  $("listSel").innerHTML='<option value="all">全部</option>'+IDX.lists.map(l=>`<option value="${l.key}"${l.key===set.list?" selected":""}>${esc(l.name)}</option>`).join("");
  $("lvSel").innerHTML='<option value="all">全部级别</option>'+[...new Map(IDX.chunks.sort((a,b)=>a.lv-b.lv).map(c=>[c.level,c])).keys()].map(l=>`<option value="${esc(l)}"${l===set.lv?" selected":""}>${esc(l)}</option>`).join("");

@@ -4,16 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#dce8c8">
-<title>TCF 词汇本</title>
+<title>La Forêt des Mots</title>
 <link rel="stylesheet" href="style.css">
 
 </head>
 <body>
 <div class="app">
-  <header class="topbar" aria-hidden="true"></header>
+  <header class="topbar" id="topbar">
+    <button class="back-btn" id="backBtn" type="button" hidden>‹ 返回学习</button>
+    <div class="brand">La Forêt des Mots</div>
+  </header>
 
   <main>
-    <section class="view active" id="studyView">
+    <section class="view active" id="homeView">
+      <div class="home-intro">
+        <h1 class="page-title">学习</h1>
+        <p class="subtitle">选择今天想要练习的内容</p>
+      </div>
+      <div class="module-grid">
+        <button class="glass module-card" id="enterStudyBtn" type="button">
+          <span class="module-icon">☘</span>
+          <span class="module-title">背单词</span>
+          <span class="module-desc">循序渐进，积累法语词汇</span>
+          <span class="module-arrow">开始学习　›</span>
+        </button>
+        <div class="glass module-card module-card-pending" aria-label="背答案模块，待接入答案库">
+          <span class="module-icon">✿</span>
+          <span class="module-title">背答案</span>
+          <span class="module-desc">通过正确答案和完整表达进行复习</span>
+          <span class="module-pending">待接入答案库</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="studyView">
       <div class="glass progress-wrap">
         <div class="progress-meta"><span>今日学习进度</span><span id="progressText">3 / 20</span></div>
         <div class="progress"><span id="progressBar"></span></div>
@@ -68,21 +92,29 @@
       </div>
       <div class="glass list-card settings-card sync-card" id="syncBox">
         <div class="settings-heading"><span class="settings-mark">☁</span><div><strong>云端同步</strong><small>通过 GitHub 私有仓库保存学习进度</small></div></div>
-        <div class="sync-fields">
-          <label class="field-label" for="tokIn">GitHub 令牌</label><input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off">
-          <label class="field-label" for="repoIn">数据仓库</label><input id="repoIn" placeholder="用户名/私有仓库名" autocomplete="off">
-          <label class="field-label" for="gistIn">Gist ID</label><input id="gistIn" placeholder="留空则自动创建" autocomplete="off">
+        <div class="sync-controls sync-main-controls">
+          <button class="primary-btn" id="syncBtn" type="button">立即同步 <span>↗</span></button>
+          <button class="soft-btn sync-settings-toggle" id="syncSettingsBtn" type="button" aria-expanded="false" aria-controls="syncSettingsPanel">同步设置　⌄</button>
         </div>
-        <div class="sync-controls"><button class="primary-btn" id="syncBtn">保存并同步 <span>↗</span></button><label class="auto-toggle" for="autoIn"><input type="checkbox" id="autoIn"><span class="toggle-track"></span><span>自动同步</span></label></div>
         <div class="sync-status"><span class="status-dot"></span><small id="syncMsg">未同步</small></div>
+        <div class="sync-settings-panel" id="syncSettingsPanel" hidden>
+          <div class="sync-fields">
+            <label class="field-label" for="tokIn">GitHub 令牌</label><input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off">
+            <label class="field-label" for="repoIn">数据仓库</label><input id="repoIn" placeholder="用户名/私有仓库名" autocomplete="off">
+            <label class="field-label" for="gistIn">Gist ID</label><input id="gistIn" placeholder="留空则自动创建" autocomplete="off">
+          </div>
+          <div class="sync-settings-footer">
+            <label class="auto-toggle" for="autoIn"><input type="checkbox" id="autoIn"><span class="toggle-track"></span><span>自动同步</span></label>
+            <button class="primary-btn save-sync-btn" id="saveSyncSettingsBtn" type="button">保存设置并同步</button>
+          </div>
+        </div>
       </div>
       <div class="glass list-card" id="wordList"></div>
     </section>
   </main>
 
   <nav class="nav" aria-label="主导航">
-    <button class="nav-btn active" data-view="study"><i>☘</i>背单词</button>
-    <button class="nav-btn" data-view="detail"><i>❀</i>单词详情</button>
+    <button class="nav-btn active" data-view="home"><i>☘</i>学习</button>
     <button class="nav-btn" data-view="library"><i>▤</i>我的词汇本</button>
   </nav>
 </div>
