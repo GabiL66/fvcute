@@ -4,7 +4,7 @@ const DEMO=[{lemma:"bagage",display:"le bagage",pos:"noun",list_name:"共同词"
 {lemma:"rester",display:"rester",pos:"verb",list_name:"共同词",level:"A1",forms:["rester","reste","restez"],senses:[{en:"to stay; to remain",zh:"待着；留下",pos:"verb",examples:[{fr:"Je suis malade, je reste à la maison.",zh:"我病了，待在家里。",skill:"reading"}]},{en:"to be left",zh:"剩下",pos:"verb",examples:[{fr:"Il nous reste une table à 20 h 30.",zh:"我们还剩一张 20 点 30 分的桌子。",skill:"reading"}]}],examples:[{fr:"Je suis malade, je reste à la maison.",zh:"我病了，待在家里。",skill:"reading"}]},
 {lemma:"poste",display:"le poste / la poste",pos:"noun",list_name:"共同词",level:"A2",forms:["poste"],senses:[{en:"job, position",zh:"职位",pos:"noun"},{en:"post office",zh:"邮局",pos:"noun"}],examples:[{fr:"Le poste est ouvert.",zh:"这个职位还开放。",src:"249-1",skill:"listening"}]}];
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const set=Object.assign({n:15,list:"all",lv:"all"},JSON.parse(localStorage.tcf||"{}")),save=()=>localStorage.tcf=JSON.stringify(set);
+const set=Object.assign({n:20,list:"all",lv:"all"},JSON.parse(localStorage.tcf||"{}")),save=()=>localStorage.tcf=JSON.stringify(set);
 const today=()=>new Date().toISOString().slice(0,10),day=()=>{let d=JSON.parse(localStorage.tcfDay||"{}");if(d.d!==today())d={d:today(),n:0};return d};
 /* 进度库（IndexedDB） */
 const dbp=new Promise(r=>{const q=indexedDB.open("tcf",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("c"))d.createObjectStore("c",{keyPath:"id"});if(!d.objectStoreNames.contains("f"))d.createObjectStore("f",{keyPath:"k"})};q.onsuccess=()=>r(q.result)});
@@ -23,12 +23,16 @@ function rate(c,g,now){if(!c.s){c.s=W[g-1];c.d=d0(g)}else{const r=R(Math.max(0,(
 let IDX,CH={},cards=new Map(),Q=[],cur=null,det=null,done=0,total=0,tab="definition";
 let answerProgress=new Map(), CARD_CH={}, answerQueue=[], answerCurrent=null, answerPool=[], answerDone=0, answerTotal=0, answerRevealed=false;
 const cfg=JSON.parse(localStorage.tcfCfg||"{}"),saveCfg=()=>localStorage.tcfCfg=JSON.stringify(cfg);
+const repoSlug=()=>{let s=String(cfg.repo||"").trim().replace(/^https?:\/\/(?:www\.)?github\.com\//i,"").replace(/\.git$/i,"").replace(/^\/+|\/+$/g,"");return s};
 const GH=(u,o={})=>fetch(u.startsWith("http")?u:"https://api.github.com"+u,{...o,headers:{Authorization:"Bearer "+cfg.token,Accept:"application/vnd.github+json",...(o.headers||{})}});
+const ghDataUrl=path=>`/repos/${repoSlug()}/contents/data/${path.split("/").map(encodeURIComponent).join("/")}`;
+async function githubFileError(r,path){let detail="";try{const j=await r.clone().json();detail=j.message||""}catch(e){try{detail=(await r.clone().text()).slice(0,180)}catch(_){}}return new Error(`GitHub 读取失败：${r.status}${detail?" · "+detail:""}（路径：${path}；仓库填写格式应为 owner/repo）`)}
+async function githubJSON(path){const r=await GH(ghDataUrl(path),{headers:{Accept:"application/vnd.github.raw+json"}});if(!r.ok)throw await githubFileError(r,path);const raw=await r.text();try{return JSON.parse(raw)}catch(e){throw new Error(`文件不是有效 JSON：data/${path}（${e.message}）`)}}
 let VER="0";
 async function getJSON(path){const k="d:"+VER+":"+path;if(path!=="index.json"){const hit=await getF(k);if(hit)return hit}
- if(cfg.token&&cfg.repo){const r=await GH(`/repos/${cfg.repo}/contents/data/${path}`,{headers:{Accept:"application/vnd.github.raw+json"}});if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();if(path!=="index.json")await putF(k,j);return j}
- const r=await fetch("data/"+path);if(!r.ok)throw new Error("HTTP "+r.status);const j=await r.json();if(path!=="index.json")await putF(k,j);return j}
-async function loadIdx(){try{IDX=await getJSON("index.json");VER=IDX.ver||"0";await putF("d:idx:latest",IDX)}catch(e){const cached=await getF("d:idx:latest");if(cached){IDX=cached;VER=IDX.ver||"0";setTimeout(()=>toast("当前离线：使用已缓存的数据目录"),500)}else{CH.demo=DEMO;IDX={lists:[{key:"common",name:"示例词表"}],chunks:[{f:"demo",list:"common",level:"A1",lr:0,lv:0}],card_chunks:[]};if(cfg.token&&cfg.repo)setTimeout(()=>toast("读取私有数据失败："+e.message),800)}}}
+ if(cfg.token&&cfg.repo){const j=await githubJSON(path);if(path!=="index.json")await putF(k,j);return j}
+ const r=await fetch("data/"+path);if(!r.ok)throw new Error("HTTP "+r.status+"（data/"+path+"）");const j=await r.json();if(path!=="index.json")await putF(k,j);return j}
+async function loadIdx(){try{if(cfg.token&&cfg.repo){const slug=repoSlug();if(!/^[^/]+\/[^/]+$/.test(slug))throw new Error("数据仓库格式不正确，请填写 GitHub 用户名/仓库名，例如 username/tvocab-data");const check=await GH(`/repos/${slug}`);if(!check.ok)throw new Error(`仓库无法访问：HTTP ${check.status}。请检查用户名/仓库名、仓库权限和 Token 的 Contents: Read 权限`)}IDX=await getJSON("index.json");if(!IDX||!Array.isArray(IDX.chunks)||!Array.isArray(IDX.lists))throw new Error("data/index.json 格式不正确，缺少 lists 或 chunks");VER=IDX.ver||"0";await putF("d:idx:latest",IDX)}catch(e){const cached=await getF("d:idx:latest");if(cached){IDX=cached;VER=IDX.ver||"0";setTimeout(()=>toast("当前离线：使用已缓存的数据目录"),500);if(cfg.token&&cfg.repo)setTimeout(()=>toast("私有仓库读取失败，暂用本机缓存："+e.message),1800)}else{CH.demo=DEMO;IDX={lists:[{key:"common",name:"示例词表"}],chunks:[{f:"demo",list:"common",level:"A1",lr:0,lv:0}],card_chunks:[]};if(cfg.token&&cfg.repo)setTimeout(()=>toast("读取私有数据失败："+e.message),800)}}}
 const chunk=async f=>CH[f]||(CH[f]=await getJSON(f));
 const meaning=w=>(w.senses||[]).map(s=>s.zh).join("；");
 const tag=e=>e?(e.skill=="listening"?"听力 ":"阅读")+(e.src||"")+(e.img?" 图":""):"";
@@ -36,8 +40,8 @@ const hl=(t,w)=>{const f=[w.lemma,...(w.forms||[])].sort((a,b)=>b.length-a.lengt
 const AU={};let curAudio=null,detF="";
 const sha=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-1",new TextEncoder().encode(t.normalize("NFC").trim())))].slice(0,6).map(b=>b.toString(16).padStart(2,"0")).join("");
 async function getBin(path){const k="b:"+VER+":"+path,hit=await getF(k);if(hit)return hit;
- const r=cfg.token&&cfg.repo?await GH(`/repos/${cfg.repo}/contents/data/${path}`,{headers:{Accept:"application/vnd.github.raw+json"}}):await fetch("data/"+path);
- if(!r.ok)throw new Error("HTTP "+r.status);const b=await r.arrayBuffer();await putF(k,b);return b}
+ const r=cfg.token&&cfg.repo?await GH(ghDataUrl(path),{headers:{Accept:"application/vnd.github.raw"}}):await fetch("data/"+path);
+ if(!r.ok){if(cfg.token&&cfg.repo)throw await githubFileError(r,path);throw new Error("HTTP "+r.status+"（data/"+path+"）")}const b=await r.arrayBuffer();await putF(k,b);return b}
 async function pack(name){if(AU[name]!==undefined)return AU[name];try{const j=await getJSON("audio/"+name+".idx.json");AU[name]={idx:j.idx,buf:await getBin("audio/"+name+".pack")}}catch(e){AU[name]=null}return AU[name]}
 const tts=t=>{if(!("speechSynthesis" in window))return;const u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";u.rate=.9;speechSynthesis.cancel();speechSynthesis.speak(u)};
 async function say(text,f){try{const name=f&&f.split("/").pop().replace(/\.json$/,""),p=name&&await pack(name);
@@ -182,7 +186,7 @@ document.body.classList.remove("study");
 (async()=>{await loadIdx();const saved=await allCards();cards=new Map(saved.filter(c=>!c.kind).map(c=>[c.id,c]));answerProgress=new Map(saved.filter(c=>c.kind==="answer"||String(c.id||"").startsWith("p:")).map(c=>[c.id,c]));
  $("listSel").innerHTML='<option value="all">全部</option>'+IDX.lists.map(l=>`<option value="${l.key}"${l.key===set.list?" selected":""}>${esc(l.name)}</option>`).join("");
  $("lvSel").innerHTML='<option value="all">全部级别</option>'+[...new Map(IDX.chunks.sort((a,b)=>a.lv-b.lv).map(c=>[c.level,c])).keys()].map(l=>`<option value="${esc(l)}"${l===set.lv?" selected":""}>${esc(l)}</option>`).join("");
- $("nSel").innerHTML=[5,10,15,20,30,50].map(n=>`<option${n===set.n?" selected":""}>${n}</option>`).join("");
+ if(!Number.isFinite(+set.n)||+set.n<20||+set.n>500)set.n=20;else set.n=Math.min(500,Math.max(20,Math.round(+set.n/20)*20)); $("nSel").innerHTML=Array.from({length:25},(_,i)=>(i+1)*20).map(n=>`<option value="${n}"${n===+set.n?" selected":""}>${n}</option>`).join(""); save();
  await buildQueue();renderLibrary();refreshAnswerPicker();
  const forceSync=localStorage.getItem("tcfSyncAfterReload")==="1";
  if(forceSync){localStorage.removeItem("tcfSyncAfterReload");sync(false)}
