@@ -7,18 +7,26 @@ const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"]/g,c
 const set=Object.assign({n:20,list:"all",lv:"all"},JSON.parse(localStorage.tcf||"{}")),save=()=>localStorage.tcf=JSON.stringify(set);
 const today=()=>new Date().toISOString().slice(0,10),day=()=>{let d=JSON.parse(localStorage.tcfDay||"{}");if(d.d!==today())d={d:today(),n:0};return d};
 /* 进度库（IndexedDB） */
-const dbp=new Promise(r=>{const q=indexedDB.open("tcf",2);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("c"))d.createObjectStore("c",{keyPath:"id"});if(!d.objectStoreNames.contains("f"))d.createObjectStore("f",{keyPath:"k"})};q.onsuccess=()=>r(q.result)});
+const dbp=new Promise(r=>{const q=indexedDB.open("tcf",3);q.onupgradeneeded=()=>{const d=q.result;if(!d.objectStoreNames.contains("c"))d.createObjectStore("c",{keyPath:"id"});if(!d.objectStoreNames.contains("f"))d.createObjectStore("f",{keyPath:"k"});if(!d.objectStoreNames.contains("l"))d.createObjectStore("l",{keyPath:"k"})};q.onsuccess=()=>r(q.result)});
 const tx=async(m,f,st="c")=>{const d=await dbp;return new Promise(r=>{const t=d.transaction(st,m);const x=f(t.objectStore(st));t.oncomplete=()=>r(x&&x.result)})};
 const getF=k=>tx("readonly",s=>s.get(k),"f").then(r=>r&&r.v),putF=(k,v)=>tx("readwrite",s=>s.put({k,v}),"f");
 const put=c=>tx("readwrite",s=>s.put(c)),allCards=()=>tx("readonly",s=>s.getAll());
-/* FSRS-5 复习算法 */
-const W=[.40255,1.18385,3.173,15.69105,7.1949,.5345,1.4604,.0046,1.54575,.1192,1.01925,1.9395,.11,.29605,2.2698,.2315,2.9898,.51655,.6621],F=19/81,DC=-.5,RET=.9;
-const R=(t,s)=>Math.pow(1+F*t/s,DC),ivl=s=>Math.max(1,Math.round(s/F*(Math.pow(RET,1/DC)-1))),cl=d=>Math.min(10,Math.max(1,d)),d0=g=>cl(W[4]-Math.exp(W[5]*(g-1))+1);
-function rate(c,g,now){if(!c.s){c.s=W[g-1];c.d=d0(g)}else{const r=R(Math.max(0,(now-c.last)/864e5),c.s);
- if(g==1){c.s=Math.min(c.s,W[11]*Math.pow(c.d,-W[12])*(Math.pow(c.s+1,W[13])-1)*Math.exp((1-r)*W[14]));c.l=(c.l||0)+1}
- else c.s*=1+Math.exp(W[8])*(11-c.d)*Math.pow(c.s,-W[9])*(Math.exp((1-r)*W[10])-1)*(g==2?W[15]:1);
- c.d=cl(W[7]*d0(4)+(1-W[7])*(c.d-W[6]*(g-3)*(10-c.d)/9))}
- c.s=Math.max(.1,c.s);c.r=(c.r||0)+1;c.last=now;c.st="rev";c.due=now+(g==1?6e5:ivl(c.s)*864e5)}
+/* 复习日志（每次评分一条，供以后训练参数 / 升级算法） */
+const logRev=r=>tx("readwrite",s=>s.put(r),"l").catch(()=>{}),allLog=()=>tx("readonly",s=>s.getAll(),"l").catch(()=>[]);
+/* FSRS-6 复习算法（21 个参数，衰减指数 W[20] 可训练；<1 天的重复复习使用短期稳定性公式） */
+const W=[.2172,1.1771,3.2602,16.1507,7.0114,.57,2.0966,.0069,1.5261,.112,1.0178,1.849,.1133,.3127,2.2934,.2191,3.0004,.7536,.3332,.1437,.2],RET=.9,DEC=W[20],F=Math.pow(RET,-1/DEC)-1;
+const R=(t,s)=>Math.pow(1+F*t/s,-DEC),ivl=s=>Math.max(1,Math.round(s/F*(Math.pow(RET,-1/DEC)-1))),cl=d=>Math.min(10,Math.max(1,d)),d0=g=>cl(W[4]-Math.exp(W[5]*(g-1))+1);
+function rate(c,g,now){let e=null;
+ if(!c.s){c.s=W[g-1];c.d=d0(g)}
+ else{e=Math.max(0,(now-c.last)/864e5);
+  if(e<1){let s=c.s*Math.exp(W[17]*(g-3+W[18]))*Math.pow(c.s,-W[19]);if(g>=3)s=Math.max(s,c.s);c.s=s}
+  else{const r=R(e,c.s);
+   if(g==1)c.s=Math.min(W[11]*Math.pow(c.d,-W[12])*(Math.pow(c.s+1,W[13])-1)*Math.exp((1-r)*W[14]),c.s/Math.exp(W[17]*W[18]));
+   else c.s*=1+Math.exp(W[8])*(11-c.d)*Math.pow(c.s,-W[9])*(Math.exp((1-r)*W[10])-1)*(g==2?W[15]:1)*(g==4?W[16]:1)}
+  if(g==1)c.l=(c.l||0)+1;
+  c.d=cl(W[7]*d0(4)+(1-W[7])*(c.d-W[6]*(g-3)*(10-c.d)/9))}
+ c.s=Math.max(.001,c.s);c.r=(c.r||0)+1;c.last=now;c.st="rev";c.due=now+(g==1?6e5:ivl(c.s)*864e5);
+ logRev({k:c.id+"|"+now,id:c.id,t:now,g,e})}
 /* 词库与学习队列 */
 let IDX,CH={},cards=new Map(),Q=[],cur=null,det=null,done=0,total=0,tab="definition";
 let answerProgress=new Map(), CARD_CH={}, answerQueue=[], answerCurrent=null, answerPool=[], answerDone=0, answerTotal=0, answerRevealed=false;
@@ -76,7 +84,7 @@ function renderAnswerCard(){const item=answerCurrent;$("answerProgressText").tex
  const c=item.card,skill=c.__skill||$("answerSkill").value,level=c.__level||$("answerLevel").value;$("answerCardTag").textContent=(skill==="listening"?"听力":"阅读")+" · "+level;$("answerQuestionCount").textContent=c.n_questions?`${c.n_questions} 道题`:"";$("answerImageTag").hidden=!c.is_image;
  const contexts=c.contexts||[];$("answerContexts").innerHTML=contexts.length?contexts.map((x,i)=>{const lines=Array.isArray(x.lines)?x.lines:[x.lines||""];return `<div class="answer-context">${lines.filter(Boolean).map(t=>`<p>${esc(t)}</p>`).join("")}${x.src?`<small>${esc(x.src)}</small>`:""}</div>`}).join(""):'<div class="answer-context">暂无题干内容</div>';
  $("answerText").textContent=c.answer||"";$("answerSources").textContent=cardSourceText(c)?"出处："+cardSourceText(c):"";$("answerSpeakBtn").disabled=false;$("answerResult").hidden=!answerRevealed;$("answerRevealBtn").hidden=answerRevealed;$("answerGradeActions").hidden=!answerRevealed}
-async function gradeAnswer(g){if(!answerCurrent)return;const p=answerCurrent.progress,was=p.st==="new",now=Date.now();rate(p,g,now);p.kind="answer";p.cardId=String(answerCurrent.card.id);p.id="p:"+p.cardId;p.f=answerCurrent.card.__f;p.skill=answerCurrent.card.__skill;p.level=answerCurrent.card.__level;await put(p);answerProgress.set(p.id,p);schedSync();if(g===1)answerQueue.splice(Math.min(3,answerQueue.length),0,answerCurrent);else answerDone++;answerCurrent=answerQueue.shift()||null;answerRevealed=false;renderAnswerCard()}
+async function gradeAnswer(g){if(!answerCurrent)return;const p=answerCurrent.progress,was=p.st==="new",now=Date.now();p.kind="answer";p.cardId=String(answerCurrent.card.id);p.id="p:"+p.cardId;rate(p,g,now);p.f=answerCurrent.card.__f;p.skill=answerCurrent.card.__skill;p.level=answerCurrent.card.__level;await put(p);answerProgress.set(p.id,p);schedSync();if(g===1)answerQueue.splice(Math.min(3,answerQueue.length),0,answerCurrent);else answerDone++;answerCurrent=answerQueue.shift()||null;answerRevealed=false;renderAnswerCard()}
 function exitAnswer(){$("answerSession").hidden=true;$("answerPicker").hidden=false;refreshAnswerPicker()}
 async function answer(g){if(!cur)return;const {w,c}=cur,now=Date.now(),was=c.st==="new";c.display=w.display;c.zh=meaning(w);
  if(g===0){c.st="mast";c.due=8e15;c.last=now}else rate(c,g,now);
@@ -146,8 +154,8 @@ $("listSel").addEventListener("change",async e=>{set.list=e.target.value;save();
 $("lvSel").addEventListener("change",async e=>{set.lv=e.target.value;save();await buildQueue();toast("已切换级别")});
 $("nSel").addEventListener("change",async e=>{set.n=+e.target.value;save();await buildQueue()});
 $("answerSkill").addEventListener("change",refreshAnswerPicker);$("answerLevel").addEventListener("change",refreshAnswerPicker);$("answerStartBtn").addEventListener("click",async()=>{try{await buildAnswerQueue()}catch(e){toast("答案卡读取失败："+e.message)}});$("answerRevealBtn").addEventListener("click",()=>{answerRevealed=true;renderAnswerCard()});$("answerSpeakBtn").addEventListener("click",()=>{if(answerCurrent){const c=answerCurrent.card;say(cardAudioText(c),c.__f)}});document.querySelectorAll("[data-answer-grade]").forEach(b=>b.addEventListener("click",()=>gradeAnswer(+b.dataset.answerGrade)));$("answerExitBtn").addEventListener("click",exitAnswer);
-$("expBtn").addEventListener("click",async()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({set,day:day(),cards:await allCards()})],{type:"application/json"}));a.download="tcf-progress.json";a.click()});
-$("impBtn").addEventListener("click",()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=async()=>{const j=JSON.parse(await i.files[0].text());for(const c of j.cards)await put(c);Object.assign(set,j.set);save();if(j.day)localStorage.tcfDay=JSON.stringify(j.day);location.reload()};i.click()});
+$("expBtn").addEventListener("click",async()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({set,day:day(),cards:await allCards(),log:await allLog()})],{type:"application/json"}));a.download="tcf-progress.json";a.click()});
+$("impBtn").addEventListener("click",()=>{const i=document.createElement("input");i.type="file";i.accept=".json";i.onchange=async()=>{const j=JSON.parse(await i.files[0].text());for(const c of j.cards)await put(c);for(const r of j.log||[])await logRev(r);Object.assign(set,j.set);save();if(j.day)localStorage.tcfDay=JSON.stringify(j.day);location.reload()};i.click()});
 /* 离线数据下载：先缓存全部 JSON，再逐包缓存音频；不把私有数据写入 Service Worker Cache */
 async function downloadOfflineData(){const btn=$("offlineDownloadBtn"),msg=$("offlineMsg");if(!IDX||!IDX.chunks) return;btn.disabled=true;let ok=0,failed=0;const files=[...new Set([...(IDX.chunks||[]).map(c=>c.f),...cardChunks().map(c=>c.f)])];const total=files.length*3;try{await putF("d:idx:latest",IDX);for(let i=0;i<files.length;i++){const f=files[i];try{if(f.startsWith("demo"))continue;await getJSON(f);ok++;msg.textContent=`正在缓存学习数据：${ok}/${total} 项`;}catch(e){failed++}}for(let i=0;i<files.length;i++){const f=files[i];if(!f||f.startsWith("demo"))continue;const name=f.split("/").pop().replace(/\.json$/,""),idxPath="audio/"+name+".idx.json",binPath="audio/"+name+".pack";try{await getJSON(idxPath);ok++}catch(e){failed++;continue}try{await getBin(binPath);ok++}catch(e){failed++}msg.textContent=`正在缓存语音：${ok}/${total} 项`;}msg.textContent=failed?`离线缓存完成：成功 ${ok} 项，${failed} 项未能下载（请检查语音是否已上传）`:`离线缓存完成：${ok} 项已保存到本机` ;toast(failed?"离线数据部分完成":"离线数据已准备好 ☘")}catch(e){msg.textContent="下载中断："+e.message}finally{btn.disabled=false}}
 $("offlineDownloadBtn").addEventListener("click",()=>{if(confirm("将下载全部词汇、答案卡和语音包到当前设备。语音文件可能占用较多存储空间，建议使用 Wi-Fi。继续吗？"))downloadOfflineData()});
