@@ -4,7 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#dce8c8">
-<title>La Forêt des Mots</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="La Forêt">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/foret-icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/foret-icon-180.png">
+<title>La Forêt</title>
 <link rel="stylesheet" href="style.css">
 
 </head>
@@ -12,7 +18,7 @@
 <div class="app">
   <header class="topbar" id="topbar">
     <button class="back-btn" id="backBtn" type="button" hidden>‹ 返回学习</button>
-    <div class="brand">La Forêt des Mots</div>
+    <div class="brand">La Forêt</div>
   </header>
 
   <main>
@@ -28,12 +34,12 @@
           <span class="module-desc">循序渐进，积累法语词汇</span>
           <span class="module-arrow">开始学习　›</span>
         </button>
-        <div class="glass module-card module-card-pending" aria-label="背答案模块，待接入答案库">
+        <button class="glass module-card answer-module" id="enterAnswerBtn" type="button">
           <span class="module-icon">✿</span>
           <span class="module-title">背答案</span>
           <span class="module-desc">通过正确答案和完整表达进行复习</span>
-          <span class="module-pending">待接入答案库</span>
-        </div>
+          <span class="module-arrow">进入模块　›</span>
+        </button>
       </div>
     </section>
 
@@ -62,6 +68,44 @@
       </div>
     </section>
 
+    <section class="view" id="answerView">
+      <div class="answer-picker" id="answerPicker">
+        <div class="home-intro"><h1 class="page-title">背答案</h1><p class="subtitle">先选择题型和级别，再开始复习</p></div>
+        <div class="glass answer-select-card">
+          <label for="answerSkill">题型</label>
+          <select id="answerSkill"><option value="listening">听力</option><option value="reading">阅读</option></select>
+          <label for="answerLevel">级别</label>
+          <select id="answerLevel"></select>
+          <div class="answer-book-info" id="answerBookInfo">正在读取答案卡目录…</div>
+          <button class="primary-btn answer-start-btn" id="answerStartBtn" type="button">开始复习　›</button>
+        </div>
+      </div>
+      <div class="answer-session" id="answerSession" hidden>
+        <div class="glass progress-wrap answer-progress-wrap">
+          <div class="progress-meta"><span id="answerSessionLabel">听力 · A1</span><span id="answerProgressText">0 / 0</span></div>
+          <div class="progress"><span id="answerProgressBar"></span></div>
+        </div>
+        <article class="glass answer-study-card">
+          <div class="answer-card-meta"><span class="tag" id="answerCardTag">听力 · A1</span><span id="answerQuestionCount"></span></div>
+          <div class="answer-prompt-label">题目 / 语境</div>
+          <div class="answer-contexts" id="answerContexts"></div>
+          <div class="answer-card-tools"><button class="soft-btn" id="answerSpeakBtn" type="button">♫　播放法语</button><span id="answerImageTag" class="answer-image-tag" hidden>含图片题</span></div>
+          <button class="primary-btn answer-reveal-btn" id="answerRevealBtn" type="button">查看正确答案　↓</button>
+          <div class="answer-result" id="answerResult" hidden>
+            <div class="divider"></div><div class="answer-prompt-label">正确答案</div>
+            <div class="answer-text" id="answerText"></div>
+            <div class="answer-sources" id="answerSources"></div>
+          </div>
+        </article>
+        <div class="actions answer-grade-actions" id="answerGradeActions" hidden>
+          <button class="action" data-answer-grade="1"><b>↻</b><span>不认识</span></button>
+          <button class="action" data-answer-grade="2"><b>～</b><span>有点模糊</span></button>
+          <button class="action" data-answer-grade="3"><b>✓</b><span>认识了</span></button>
+        </div>
+        <button class="soft-btn answer-exit-btn" id="answerExitBtn" type="button">返回选择题型</button>
+      </div>
+    </section>
+
     <section class="view" id="detailView">
       <div class="glass detail-hero">
         <div class="detail-word" id="detailWord">provide</div>
@@ -74,6 +118,22 @@
         <button class="tab" data-tab="forms">词形</button>
       </div>
       <div class="glass detail-panel" id="detailPanel"></div>
+    </section>
+
+    <section class="view" id="gardenView">
+      <div class="home-intro">
+        <h1 class="page-title">我的花园</h1>
+        <p class="subtitle">每一次学习，都会在这里留下痕迹</p>
+      </div>
+      <div class="garden-stats">
+        <article class="glass garden-stat"><span class="garden-stat-icon">✿</span><strong id="gardenLearned">0</strong><small>已学习词汇</small></article>
+        <article class="glass garden-stat"><span class="garden-stat-icon">☀</span><strong id="gardenToday">0</strong><small>今日学习</small></article>
+      </div>
+      <article class="glass garden-note">
+        <div class="garden-note-art" aria-hidden="true">🌱</div>
+        <h2>慢慢生长</h2>
+        <p>不必着急。每认识一个新词，花园里就多一颗语言的种子。</p>
+      </article>
     </section>
 
     <section class="view" id="libraryView">
@@ -97,6 +157,7 @@
           <button class="soft-btn sync-settings-toggle" id="syncSettingsBtn" type="button" aria-expanded="false" aria-controls="syncSettingsPanel">同步设置　⌄</button>
         </div>
         <div class="sync-status"><span class="status-dot"></span><small id="syncMsg">未同步</small></div>
+        <div class="offline-tools"><button class="soft-btn" id="offlineDownloadBtn" type="button">下载全部离线数据</button><small id="offlineMsg">将词汇、答案卡和语音包保存到本机；首次下载需要网络和较多存储空间。</small></div>
         <div class="sync-settings-panel" id="syncSettingsPanel" hidden>
           <div class="sync-fields">
             <label class="field-label" for="tokIn">GitHub 令牌</label><input id="tokIn" type="password" placeholder="github_pat_…" autocomplete="off">
@@ -114,8 +175,27 @@
   </main>
 
   <nav class="nav" aria-label="主导航">
-    <button class="nav-btn active" data-view="home"><i>☘</i>学习</button>
-    <button class="nav-btn" data-view="library"><i>▤</i>我的词汇本</button>
+    <button class="nav-btn active" data-view="home" aria-label="学习" aria-current="page">
+      <svg class="nav-art" viewBox="0 0 48 48" aria-hidden="true">
+        <g class="nav-fill"><path d="M9 13.5c0-2 1.6-3.5 3.6-3.5h8.8c1.1 0 2.1.4 2.9 1.2L27 13v25l-3-2.1c-.8-.6-1.7-.9-2.7-.9h-8.7A3.6 3.6 0 0 1 9 31.4z"/><path d="M39 13.5c0-2-1.6-3.5-3.6-3.5h-8.8c-1.1 0-2.1.4-2.9 1.2L21 13v25l3-2.1c.8-.6 1.7-.9 2.7-.9h8.7a3.6 3.6 0 0 0 3.6-3.6z"/></g>
+        <g class="nav-line"><path d="M24 13v25M9 13.5c0-2 1.6-3.5 3.6-3.5h8.8c1.1 0 2.1.4 2.9 1.2L27 13v25l-3-2.1c-.8-.6-1.7-.9-2.7-.9h-8.7A3.6 3.6 0 0 1 9 31.4z"/><path d="M39 13.5c0-2-1.6-3.5-3.6-3.5h-8.8c-1.1 0-2.1.4-2.9 1.2L21 13v25l3-2.1c.8-.6 1.7-.9 2.7-.9h8.7a3.6 3.6 0 0 0 3.6-3.6z"/></g>
+        <g class="nav-sparks"><path d="M7 7v4M5 9h4M40 6v5M38 8h4M42 34v4M40 36h4"/></g>
+      </svg><span>学习</span>
+    </button>
+    <button class="nav-btn" data-view="library" aria-label="词汇本">
+      <svg class="nav-art" viewBox="0 0 48 48" aria-hidden="true">
+        <g class="nav-fill"><path d="M10 11h24a4 4 0 0 1 4 4v24H14a4 4 0 0 1-4-4z"/><path d="M10 11v24a4 4 0 0 0 4 4h24"/></g>
+        <g class="nav-line"><path d="M10 11h24a4 4 0 0 1 4 4v24H14a4 4 0 0 1-4-4z"/><path d="M15 17h16M15 23h13M15 29h10M10 11v24a4 4 0 0 0 4 4h24"/></g>
+        <g class="nav-sparks"><path d="M7 8v4M5 10h4M39 7v4M37 9h4M42 33v4M40 35h4"/></g>
+      </svg><span>词汇本</span>
+    </button>
+    <button class="nav-btn" data-view="garden" aria-label="花园">
+      <svg class="nav-art" viewBox="0 0 48 48" aria-hidden="true">
+        <g class="nav-fill"><path d="M23.8 38c-8-4.8-12.3-10.7-12.3-17.2 0-4.1 2.7-7.1 6.1-7.1 3.2 0 5.1 2.5 6.2 5.4 1.2-2.9 3.1-5.4 6.3-5.4 3.4 0 6.1 3 6.1 7.1C36.2 27.3 31.9 33.2 23.8 38z"/><path d="M23.8 38c-5.2-5.1-6.9-10.4-5.1-15.7 1.1-3.2 3.4-4.8 5.1-4.8s4 1.6 5.1 4.8c1.8 5.3.1 10.6-5.1 15.7z"/></g>
+        <g class="nav-line"><path d="M23.8 38c-8-4.8-12.3-10.7-12.3-17.2 0-4.1 2.7-7.1 6.1-7.1 3.2 0 5.1 2.5 6.2 5.4 1.2-2.9 3.1-5.4 6.3-5.4 3.4 0 6.1 3 6.1 7.1C36.2 27.3 31.9 33.2 23.8 38z"/><path d="M23.8 38c-5.2-5.1-6.9-10.4-5.1-15.7 1.1-3.2 3.4-4.8 5.1-4.8s4 1.6 5.1 4.8c1.8 5.3.1 10.6-5.1 15.7zM24 38v4"/></g>
+        <g class="nav-sparks"><path d="M7 13v4M5 15h4M39 10v4M37 12h4M41 30v4M39 32h4"/></g>
+      </svg><span>花园</span>
+    </button>
   </nav>
 </div>
 <div class="toast" id="toast"></div>

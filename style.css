@@ -272,3 +272,75 @@ main::-webkit-scrollbar{display:none;width:0;height:0}
  #syncBox .save-sync-btn{width:100%}
 }
 @media(hover:hover){.module-card:not(.module-card-pending):hover{transform:translateY(-2px);box-shadow:0 20px 42px rgba(48,66,38,.19),inset 0 1px 0 rgba(255,255,255,.72)}}
+
+/* 背答案模块入口：保留入口卡片，但当前词库尚未接入 */
+.answer-module{appearance:none;-webkit-appearance:none;border:1px solid rgba(255,255,255,.82);font:inherit;background:linear-gradient(135deg,rgba(255,255,255,.58),rgba(255,251,235,.30));}
+.answer-empty{padding:34px 24px;text-align:center;border-radius:25px;}
+.answer-empty-icon{display:flex;align-items:center;justify-content:center;width:54px;height:54px;margin:0 auto 14px;border-radius:18px;background:rgba(220,232,199,.75);color:#718254;font-size:27px;}
+.answer-empty h2{margin:0 0 10px;color:#5d6847;font-size:20px;font-weight:750;}
+.answer-empty p{margin:0;color:#77785c;font-size:13px;line-height:1.75;}
+.answer-empty .answer-empty-note{margin-top:10px;color:#999174;font-size:11px;}
+
+
+/* La Forêt：底部三枚线稿导航图标与轻柔填色动画 */
+.nav{grid-template-columns:repeat(3,minmax(0,1fr));}
+.nav-btn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;padding:5px 3px;color:#85836b;background:transparent;border:0;font-size:11px;font-weight:600;transition:color .2s ease,transform .2s ease;}
+.nav-btn.active{background:rgba(229,237,207,.52);color:#68794f;}
+.nav-btn .nav-art{width:34px;height:34px;overflow:visible;}
+.nav-line{fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;opacity:.92;}
+.nav-fill{fill:#9bb77b;clip-path:circle(0% at 100% 100%);opacity:.96;}
+.nav-btn.active .nav-fill{animation:navColorBloom .68s cubic-bezier(.18,.72,.22,1) both;}
+.nav-sparks{fill:none;stroke:#d6a94e;stroke-width:1.6;stroke-linecap:round;opacity:0;transform-origin:24px 24px;}
+.nav-btn.active .nav-sparks{animation:navSpark .65s ease-out .48s both;}
+.nav-btn:active{transform:scale(.96);}
+@keyframes navColorBloom{0%{clip-path:circle(0% at 100% 100%)}100%{clip-path:circle(150% at 100% 100%)}}
+@keyframes navSpark{0%{opacity:0;transform:scale(.45)}35%{opacity:1;transform:scale(1.12)}100%{opacity:0;transform:scale(1.45)}}
+#libraryView .nav-fill{fill:#a8b77b;}
+.nav-btn[data-view="garden"] .nav-fill{fill:#d5a96e;}
+.garden-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0;}
+.garden-stat{display:flex;flex-direction:column;align-items:center;padding:20px 12px;border-radius:22px;}
+.garden-stat-icon{font-size:20px;color:#a3ad79;margin-bottom:7px;}
+.garden-stat strong{font-size:25px;line-height:1.2;color:#66734d;font-weight:700;}
+.garden-stat small{margin-top:5px;color:#8c896e;font-size:11px;}
+.garden-note{padding:22px;border-radius:24px;text-align:center;}
+.garden-note-art{font-size:38px;margin-bottom:8px;}
+.garden-note h2{font-size:17px;color:#64724d;margin:0 0 8px;}
+.garden-note p{font-size:12px;line-height:1.8;color:#8a866b;margin:0 auto;max-width:260px;}
+@media(prefers-reduced-motion:reduce){.nav-btn.active .nav-fill,.nav-btn.active .nav-sparks{animation:none}.nav-btn.active .nav-fill{clip-path:circle(150% at 100% 100%);}}
+
+
+/* 答案卡学习模块 */
+.answer-select-card,.answer-study-card{padding:22px;border-radius:24px;background:linear-gradient(145deg,rgba(255,255,255,.66),rgba(249,247,229,.42));}
+.answer-select-card{display:grid;grid-template-columns:1fr;gap:9px;}
+.answer-select-card label{margin-top:5px;color:#69684f;font-size:13px;font-weight:650;}
+.answer-select-card select{width:100%;min-height:45px;padding:0 13px;border:1px solid rgba(177,180,145,.42);border-radius:13px;background:rgba(255,255,255,.66);color:#62694b;font:inherit;font-size:13px;}
+.answer-book-info{padding:10px 12px;margin-top:5px;border-radius:12px;background:rgba(226,233,207,.42);color:#858367;font-size:11px;line-height:1.6;}
+.answer-start-btn{width:100%;margin-top:8px;min-height:46px;}
+.answer-session[hidden],.answer-picker[hidden]{display:none!important;}
+.answer-progress-wrap{margin-bottom:14px;}
+.answer-study-card{min-height:300px;display:flex;flex-direction:column;gap:12px;}
+.answer-card-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:#88866a;font-size:11px;}
+.answer-prompt-label{color:#8b896d;font-size:11px;font-weight:700;letter-spacing:.04em;}
+.answer-contexts{display:grid;gap:10px;}
+.answer-context{padding:13px 14px;border-radius:15px;background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.65);color:#62664c;font-size:14px;line-height:1.8;overflow-wrap:anywhere;}
+.answer-context p{margin:0 0 7px;white-space:pre-wrap;}
+.answer-context p:last-of-type{margin-bottom:0;}
+.answer-context small{display:block;margin-top:8px;color:#a09a7b;font-size:10px;}
+.answer-card-tools{display:flex;align-items:center;gap:10px;min-height:34px;}
+.answer-card-tools .soft-btn,.answer-exit-btn{border:1px solid rgba(255,255,255,.9);background:rgba(243,239,230,.76);color:#68734f;border-radius:12px;padding:9px 13px;font-size:12px;}
+.answer-card-tools button:disabled{opacity:.45;}
+.answer-image-tag{padding:5px 9px;border-radius:99px;background:rgba(220,232,199,.62);color:#7b865e;font-size:10px;}
+.answer-reveal-btn{width:100%;min-height:45px;margin-top:auto;}
+.answer-result{margin-top:2px;}
+.answer-result[hidden]{display:none!important;}
+.answer-text{padding:14px 15px;border-radius:16px;background:rgba(225,235,207,.58);color:#596746;font-size:19px;font-weight:700;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;}
+.answer-sources{margin-top:10px;color:#969071;font-size:11px;line-height:1.6;}
+.answer-grade-actions{margin-top:14px;}
+.answer-exit-btn{display:block;margin:14px auto 0;}
+.answer-finished{padding:32px 12px;text-align:center;color:#71805a;font-size:14px;line-height:1.8;}
+@media(max-width:380px){.answer-select-card,.answer-study-card{padding:17px}.answer-text{font-size:17px}}
+
+#syncBox .offline-tools{display:grid;gap:8px;padding-top:10px;}
+#syncBox #offlineDownloadBtn{width:100%;min-height:40px;}
+#syncBox #offlineMsg{color:#918d70;font-size:10px;line-height:1.6;}
+#syncBox #offlineDownloadBtn:disabled{opacity:.55;cursor:wait;}
